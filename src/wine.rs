@@ -1,30 +1,35 @@
-use crate::{commands::run, path::is_in_path};
+use crate::commands::run;
+use crate::{apt, arquivos, log, path, path::is_in_path};
+use std::fs;
 
 pub fn setup_wine() -> Result<(), String> {
-    if !is_in_path("wine") {
-        println!("Instalando wine...");
-        run("sudo", &["mkdir", "-pm755", "/etc/apt/keyrings"])?;
+    log::section("WINEHQ STABLE");
 
-        run("sudo", &[
-            "wget", "-O",
-            "/etc/apt/keyrings/winehq-archive.key",
-            "https://dl.winehq.org/wine-builds/winehq.key"
-        ])?;
-
-        run("sudo", &[
-            "wget", "-NP",
-            "/etc/apt/sources.list.d/",
-            "https://dl.winehq.org/wine-builds/ubuntu/dists/resolute/winehq-resolute.sources"
-        ])?;
-
-        run("sudo", &["apt", "update"])?;
-
-        run("sudo", &[
-            "apt", "install", "--install-recommends", "winehq-stable"
-        ])?;
-    } else {
-        println!("Wine já está instalado. Ignorando...");
+    if is_in_path("wine") {
+        log::info("Wine já está instalado. Ignorando...");
+        return Ok(());
     }
+    apt::adicionar_repositorio(
+        "winehq-resolute",
+        "https://dl.winehq.org/wine-builds/ubuntu",
+        "resolute",
+        "https://dl.winehq.org/wine-builds/winehq.key",
+    )?;
+    apt::instalar(&["--install-recommends", "winehq-stable"])
+}
 
-    Ok(())
+pub fn configurar_wine() -> Result<(), String> {
+    log::section("CONFIGURANDO WINE");
+
+    // Mesmo arquivo que `alias -s wine "wine"` criaria no Fish.
+    let funcoes = path::home()?.join(".config/fish/functions");
+    arquivos::criar_pasta(&funcoes)?;
+    fs::write(
+        funcoes.join("wine.fish"),
+        "function wine --wraps=wine --description 'alias wine=wine'\n    command wine $argv\nend\n",
+    )
+    .map_err(|e| format!("Erro ao criar alias do wine: {e}"))?;
+
+    log::info("Executando winecfg...");
+    run("winecfg", &[])
 }

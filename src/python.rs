@@ -1,49 +1,27 @@
-use crate::{commands::{run, output}, path::is_in_path};
-use std::io::Write;
-use std::process::{Command, Stdio};
+use crate::commands::run;
+use crate::{apt, arquivos, log, path::is_in_path};
 
 pub fn setup_python() -> Result<(), String> {
-    let mut instalar = vec![];
-    let pacotes = vec!["python3.14", "python3.14-venv"];
+    log::section("PYTHON 3.14");
 
-    for pacote in pacotes {
-        if !is_in_path(pacote) {
-            instalar.push(pacote);
-        }
+    if apt::disponivel("python3.14") {
+        apt::instalar(&["python3.14", "python3.14-venv"])
+    } else {
+        log::warn("Python 3.14 não disponível. Mantendo Python padrão do sistema.");
+        Ok(())
     }
+}
 
-    if !instalar.is_empty() {
-        let mut args = vec!["apt", "install", "-y"];
-        args.extend(instalar);
-        run("sudo", &args)?;
-    }
+pub fn setup_uv() -> Result<(), String> {
+    log::section("UV E YT-DLP");
 
     if !is_in_path("uv") {
-        let uv = output("curl", &[
-            "-LsSf",
-            "https://astral.sh/uv/install.sh",
-        ])?;
-
-        let mut child = Command::new("sh")
-            .stdin(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("Erro ao iniciar sh: {e}"))?;
-
-        let mut stdin = child.stdin.take()
-            .ok_or("Não foi possível acessar stdin")?;
-
-        stdin.write_all(uv.as_bytes())
-            .map_err(|e| format!("Erro ao enviar script: {e}"))?;
-
-        drop(stdin);
-
-        let status = child.wait()
-            .map_err(|e| format!("Erro ao aguardar instalação: {e}"))?;
-
-        if !status.success() {
-            return Err("Falha ao instalar uv".to_string());
-        }
+        let instalador = arquivos::baixar("https://astral.sh/uv/install.sh", "uv-install.sh")?;
+        run("sh", &[&instalador])?;
     }
-
-    Ok(())
+    if is_in_path("yt-dlp") {
+        log::info("yt-dlp já instalado.");
+        return Ok(());
+    }
+    run("uv", &["tool", "install", "yt-dlp"])
 }

@@ -17,7 +17,7 @@ pub fn setup_betty() -> Result<(), String> {
         return Err(format!("pyproject.toml não encontrado em {caminho}."));
     }
 
-    run("uv", &["--directory", &caminho, "sync"])?;
+    run("uv", &["--directory", &caminho, "sync", "--extra", "desktop"])?;
     log::info("uv sync concluído.");
     Ok(())
 }
